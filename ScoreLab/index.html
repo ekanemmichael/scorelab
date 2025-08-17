@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ScoreLab — STEM Competition Leaderboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Fonts (Block + Body) -->
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+  <!-- SheetJS for reading Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="particles" aria-hidden="true"></div>
+
+  <header class="header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">SL</div>
+      <div class="brand-text">
+        <div class="brand-title">ScoreLab</div>
+        <div class="brand-sub">Fair Scoring • Transparent Results • Celebrating Innovation</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" role="region" aria-label="Intro">
+      <div class="hero-copy">
+        <h1>STEM Competition Scoring & Leaderboard</h1>
+        <p>Upload your <strong>Participants</strong> and <strong>Judges</strong> Excel files to generate real-time rankings with bold headings and smooth animations.</p>
+      </div>
+      <div class="cta">
+        <button class="btn" id="btnShowWinners" title="Highlight Top 3 with Confetti">Show Winners 🏆</button>
+        <button class="btn-secondary" id="btnExport" title="Export current view as CSV">Export CSV</button>
+        <button class="btn-ghost" id="btnReset" title="Reset and clear uploads">Reset</button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <!-- Upload panel -->
+      <div class="card">
+        <h3>Upload Data</h3>
+
+        <div class="upload-tile">
+          <div>
+            <label for="participantsFile" class="muted label">Participants Excel (.xlsx)</label>
+            <div class="file" id="participantsName">No file selected</div>
+            <div class="hint">Columns: Mapping Code, Project Title, Category, Project Type, School Name, Team Members, Teacher/Coach</div>
+          </div>
+          <label class="btn" for="participantsFile" role="button" aria-label="Choose Participants File">Choose File</label>
+          <input type="file" id="participantsFile" accept=".xlsx,.xls" hidden>
+        </div>
+
+        <div class="sep"></div>
+
+        <div class="upload-tile">
+          <div>
+            <label for="judgesFile" class="muted label">Judges Excel (.xlsx)</label>
+            <div class="file" id="judgesName">No file selected</div>
+            <div class="hint">Columns: Mapping Code, Logbook (0-10), Application (0-20), Inspiration (0-15), Presentation (0-15), Poster (0-15), Challenges (0-25), Research Process (0-25), Variables (0-25)</div>
+          </div>
+          <label class="btn-secondary" for="judgesFile" role="button" aria-label="Choose Judges File">Choose File</label>
+          <input type="file" id="judgesFile" accept=".xlsx,.xls" hidden>
+        </div>
+      </div>
+
+      <!-- Filters / status -->
+      <div class="card">
+        <h3>Filters & Status</h3>
+        <div class="toolbar">
+          <input class="input" id="searchInput" placeholder="Search by title, school, code..." aria-label="Search" />
+          <select id="filterCategory" aria-label="Filter by Category">
+            <option value="">All Categories</option>
+            <option>Primary</option>
+            <option>Junior Secondary</option>
+            <option>Senior Secondary</option>
+          </select>
+          <select id="filterType" aria-label="Filter by Project Type">
+            <option value="">All Types</option>
+            <option>Innovation</option>
+            <option>Experiment</option>
+            <option>Discovery</option>
+          </select>
+          <span class="pill" id="pillProjects">Projects: 0</span>
+          <span class="pill" id="pillAwaiting">Awaiting Judging: 0</span>
+          <span class="pill" id="pillJudges">Judge Rows: 0</span>
+        </div>
+
+        <div class="validation" id="validation">
+          <!-- dynamic validation messages (invalid or unmatched codes) -->
+        </div>
+
+        <div class="hint">Tip: Click a leaderboard row to see a score breakdown per criterion.</div>
+      </div>
+    </section>
+
+    <!-- Leaderboard -->
+    <section class="card" style="margin-top:16px;">
+      <h3>Leaderboard</h3>
+      <div class="table-wrap">
+        <table id="table" aria-describedby="tableHelp">
+          <thead>
+            <tr>
+              <th class="rank">Rank</th>
+              <th>Mapping Code</th>
+              <th>Project Title</th>
+              <th>School</th>
+              <th>Category</th>
+              <th>Type</th>
+              <th>Final Score</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p id="tableHelp" class="sr-only">Sorted by score. Click a row for details.</p>
+    </section>
+  </main>
+
+  <!-- Detail Modal -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle" class="modal-title">Project Details</h3>
+        <button class="btn-ghost" id="modalClose" aria-label="Close details">Close</button>
+      </div>
+      <div class="muted" id="modalSub"></div>
+      <div class="sep"></div>
+
+      <div class="grid-2">
+        <div class="card stats">
+          <div class="muted stat-head">Score Averages (based on judges)</div>
+          <div id="avgList"></div>
+        </div>
+        <div class="card stats">
+          <div class="muted stat-head">Raw Judge Totals</div>
+          <div id="judgeTotals"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confetti -->
+  <div class="confetti" id="confetti" aria-hidden="true">
+    <canvas id="confettiCanvas"></canvas>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite">Exported CSV</div>
+
+  <!-- Logic -->
+  <script src="script.js"></script>
+</body>
+</html>
